@@ -48,6 +48,31 @@ describe('subtitleImportService', () => {
   })
 
   it('imports SRT cues with source timing into a selected subtitle segment', async () => {
+    state.timeline.tracks = [
+      {
+        id: 'video-track',
+        name: 'V1',
+        kind: 'video',
+        height: 100,
+        locked: false,
+        syncLock: true,
+        visible: true,
+        muted: false,
+        solo: false,
+        volume: 1,
+        order: 0,
+        items: [],
+      },
+    ]
+    state.timeline.items = [
+      {
+        id: 'video-item',
+        type: 'video',
+        trackId: 'video-track',
+        from: 0,
+        durationInFrames: 300,
+      },
+    ]
     const file = new File(
       [
         '1\n00:00:01,250 --> 00:00:02,500\nFirst cue\n\n',
@@ -69,9 +94,13 @@ describe('subtitleImportService', () => {
     expect(state.timeline.setTracks).toHaveBeenCalledOnce()
     expect(state.timeline.addItems).toHaveBeenCalledOnce()
 
-    const segment = state.timeline.items[0]
+    const subtitleTrack = state.timeline.tracks.find((track) => track.id !== 'video-track')
+    expect(subtitleTrack?.order).toBeLessThan(0)
+
+    const segment = state.timeline.items.find((item) => item.type === 'subtitle')
     expect(segment).toMatchObject({
       type: 'subtitle',
+      trackId: subtitleTrack?.id,
       from: 0,
       durationInFrames: 124,
       source: {

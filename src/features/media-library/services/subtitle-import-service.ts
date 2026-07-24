@@ -11,7 +11,7 @@ import {
 } from '@/shared/utils/subtitles'
 import type { TimelineTrack } from '@/types/timeline'
 import {
-  buildCaptionTrack,
+  buildCaptionTrackAbove,
   buildStandaloneSubtitleSegment,
   findCompatibleCaptionTrack,
 } from '../utils/caption-items'
@@ -80,7 +80,11 @@ class SubtitleImportService {
       draft.from + draft.durationInFrames,
     )
     if (!targetTrack) {
-      targetTrack = buildCaptionTrack(timeline.tracks)
+      const topmostOrder = timeline.tracks.reduce(
+        (lowest, track) => Math.min(lowest, track.order),
+        0,
+      )
+      targetTrack = buildCaptionTrackAbove(timeline.tracks, topmostOrder)
       const nextTracks: TimelineTrack[] = [...timeline.tracks, targetTrack].sort(
         (a, b) => a.order - b.order,
       )
