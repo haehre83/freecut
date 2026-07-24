@@ -73,6 +73,7 @@ class SubtitleImportService {
     })
     if (!draft) return emptyResult
 
+    let nextTracks: TimelineTrack[] | null = null
     let targetTrack = findCompatibleCaptionTrack(
       timeline.tracks,
       timeline.items,
@@ -85,14 +86,16 @@ class SubtitleImportService {
         0,
       )
       targetTrack = buildCaptionTrackAbove(timeline.tracks, topmostOrder)
-      const nextTracks: TimelineTrack[] = [...timeline.tracks, targetTrack].sort(
-        (a, b) => a.order - b.order,
-      )
-      timeline.setTracks(nextTracks)
+      nextTracks = [...timeline.tracks, targetTrack].sort((a, b) => a.order - b.order)
     }
 
     const segment = { ...draft, trackId: targetTrack.id }
-    useTimelineStore.getState().addItems([segment])
+    const currentTimeline = useTimelineStore.getState()
+    if (nextTracks) {
+      currentTimeline.addItemOnNewTrack(segment, nextTracks)
+    } else {
+      currentTimeline.addItems([segment])
+    }
     useSelectionStore.getState().selectItems([segment.id])
 
     return { ...emptyResult, insertedItemCount: 1 }

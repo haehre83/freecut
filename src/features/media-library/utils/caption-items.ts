@@ -844,8 +844,8 @@ export function buildStandaloneSubtitleSegment(
     .filter((cue) => cue.text.trim().length > 0 && cue.endSeconds > cue.startSeconds)
     .map((cue) => ({ ...cue, text: cue.text.trim() }))
     .sort((a, b) => a.startSeconds - b.startSeconds)
-  const lastCue = validCues.at(-1)
-  if (!lastCue) return null
+  if (validCues.length === 0) return null
+  const maxEndSeconds = validCues.reduce((latestEnd, cue) => Math.max(latestEnd, cue.endSeconds), 0)
 
   const defaultStyle = {
     fontSize: Math.max(36, Math.round(options.canvasHeight * 0.045)),
@@ -881,7 +881,7 @@ export function buildStandaloneSubtitleSegment(
     type: 'subtitle',
     trackId: options.trackId,
     from: Math.max(0, Math.round(options.startFrame ?? 0)),
-    durationInFrames: Math.max(1, Math.ceil(lastCue.endSeconds * options.timelineFps)),
+    durationInFrames: Math.max(1, Math.ceil(maxEndSeconds * options.timelineFps)),
     label,
     sourceLabel: label,
     source: options.source,

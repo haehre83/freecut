@@ -227,6 +227,27 @@ describe('caption-items', () => {
     expect(segment?.transform?.width).toBeGreaterThan(0)
   })
 
+  it('uses the latest cue end for duration when cues overlap', () => {
+    const segment = buildStandaloneSubtitleSegment({
+      trackId: 'track-captions',
+      cues: [
+        { id: 'long-cue', startSeconds: 0, endSeconds: 10, text: 'Long cue' },
+        { id: 'later-cue', startSeconds: 9, endSeconds: 9.5, text: 'Later cue' },
+      ],
+      timelineFps: 30,
+      canvasWidth: 1920,
+      canvasHeight: 1080,
+      source: {
+        type: 'subtitle-import',
+        fileName: 'overlap.srt',
+        format: 'srt',
+        importedAt: 123,
+      },
+    })
+
+    expect(segment?.durationInFrames).toBe(300)
+  })
+
   it('derives caption range using clip speed and converted fps', () => {
     const clip: VideoItem = {
       id: 'clip-2',

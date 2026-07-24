@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
     items: [] as Array<Record<string, unknown>>,
     setTracks: vi.fn(),
     addItems: vi.fn(),
+    addItemOnNewTrack: vi.fn(),
   },
   currentFrame: 0,
   selectItems: vi.fn(),
@@ -43,6 +44,10 @@ describe('subtitleImportService', () => {
     })
     state.timeline.addItems.mockReset().mockImplementation((items) => {
       state.timeline.items.push(...items)
+    })
+    state.timeline.addItemOnNewTrack.mockReset().mockImplementation((item, tracks) => {
+      state.timeline.tracks = tracks
+      state.timeline.items.push(item)
     })
     state.selectItems.mockReset()
   })
@@ -91,8 +96,9 @@ describe('subtitleImportService', () => {
       fileName: 'captions.srt',
       format: 'srt',
     })
-    expect(state.timeline.setTracks).toHaveBeenCalledOnce()
-    expect(state.timeline.addItems).toHaveBeenCalledOnce()
+    expect(state.timeline.setTracks).not.toHaveBeenCalled()
+    expect(state.timeline.addItems).not.toHaveBeenCalled()
+    expect(state.timeline.addItemOnNewTrack).toHaveBeenCalledOnce()
 
     const subtitleTrack = state.timeline.tracks.find((track) => track.id !== 'video-track')
     expect(subtitleTrack?.order).toBeLessThan(0)
@@ -143,6 +149,7 @@ describe('subtitleImportService', () => {
     expect(result.cueCount).toBe(0)
     expect(state.timeline.setTracks).not.toHaveBeenCalled()
     expect(state.timeline.addItems).not.toHaveBeenCalled()
+    expect(state.timeline.addItemOnNewTrack).not.toHaveBeenCalled()
     expect(state.selectItems).not.toHaveBeenCalled()
   })
 
