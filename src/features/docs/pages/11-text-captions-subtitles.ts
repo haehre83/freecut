@@ -5,7 +5,7 @@ const page = {
   slug: 'text-captions-subtitles',
   title: 'Text, Captions, and Subtitles',
   description:
-    'Add and style text clips, generate captions from a transcript, and import embedded subtitle tracks.',
+    'Add and style text clips, generate captions from a transcript, and import SRT, VTT, or embedded subtitle tracks.',
   category: 'Creative Tools',
   related: ['shapes-masks', 'properties', 'local-ai'],
   sections: [
@@ -21,7 +21,7 @@ const page = {
             [
               'Subtitles',
               'A cue track on the timeline',
-              'An embedded track, or consolidated captions',
+              'An SRT/VTT file, embedded track, or consolidated captions',
             ],
           ],
         },
@@ -100,6 +100,8 @@ const page = {
         {
           kind: 'list',
           items: [
+            'To import an external file, open the **Import** menu in the Media library and choose **Import subtitles (SRT/VTT)**.',
+            'FreeCut places the subtitle segment at the playhead, preserves the cue timing, selects it, and reports parser warnings without discarding valid cues.',
             'Use **Extract Embedded Subtitles** on a media card to scan a file for subtitle tracks.',
             'In the **Embedded subtitles** dialog, pick a track — each row shows its language, codec, and cue count.',
             'Insert the track to add its cues to the timeline as a subtitle segment.',

@@ -76,6 +76,7 @@ import {
   buildCaptionTrack,
   buildCaptionTrackAbove,
   buildSubtitleSegmentForClip,
+  buildStandaloneSubtitleSegment,
   consolidateCaptionTextItemsToSegments,
   findCaptionTargetClipsForMedia,
   findGeneratedCaptionItemsForClip,
@@ -184,6 +185,46 @@ describe('caption-items', () => {
         format: 'srt',
       },
     })
+  })
+
+  it('builds one standalone subtitle segment at the playhead without changing cue timing', () => {
+    const segment = buildStandaloneSubtitleSegment({
+      trackId: 'track-captions',
+      cues: [
+        { id: 'cue-1', startSeconds: 1.25, endSeconds: 2.5, text: 'First cue' },
+        { id: 'cue-2', startSeconds: 3, endSeconds: 4.125, text: 'Second cue' },
+      ],
+      timelineFps: 30,
+      canvasWidth: 1920,
+      canvasHeight: 1080,
+      startFrame: 90,
+      source: {
+        type: 'subtitle-import',
+        fileName: 'captions.srt',
+        format: 'srt',
+        importedAt: 123,
+      },
+    })
+
+    expect(segment).toMatchObject({
+      type: 'subtitle',
+      trackId: 'track-captions',
+      from: 90,
+      durationInFrames: 124,
+      label: 'captions.srt',
+      sourceLabel: 'captions.srt',
+      source: {
+        type: 'subtitle-import',
+        fileName: 'captions.srt',
+        format: 'srt',
+        importedAt: 123,
+      },
+      cues: [
+        { id: 'cue-1', startSeconds: 1.25, endSeconds: 2.5, text: 'First cue' },
+        { id: 'cue-2', startSeconds: 3, endSeconds: 4.125, text: 'Second cue' },
+      ],
+    })
+    expect(segment?.transform?.width).toBeGreaterThan(0)
   })
 
   it('derives caption range using clip speed and converted fps', () => {

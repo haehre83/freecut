@@ -107,6 +107,8 @@ import { useMediaLibraryMarquee } from './use-media-library-marquee'
 import { useMediaLibraryDragDrop } from './use-media-library-drag-drop'
 import { useMediaTaskProgress } from './use-media-task-progress'
 import { useMediaLibraryDeletion } from './use-media-library-deletion'
+import { subtitleImportService } from '../services/subtitle-import-service'
+import { showSubtitleFilePicker } from '../utils/subtitle-file-picker'
 
 function CopyButton({ text }: { text: string }) {
   const { t } = useTranslation()
@@ -410,6 +412,47 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
     }
   }
 
+  const handleSubtitleImport = useCallback(async () => {
+    try {
+      const file = await showSubtitleFilePicker()
+      if (!file) return
+
+      const result = await subtitleImportService.importFile(file)
+      if (result.insertedItemCount === 0) {
+        showNotification({
+          type: 'error',
+          message: t('media.library.subtitleImportEmpty', { fileName: result.fileName }),
+        })
+        return
+      }
+
+      const warningCount = result.warnings.length
+      showNotification({
+        type: warningCount > 0 ? 'warning' : 'success',
+        message: t(
+          warningCount > 0
+            ? 'media.library.subtitleImportSuccessWithWarnings'
+            : 'media.library.subtitleImportSuccess',
+          {
+            fileName: result.fileName,
+            cueCount: result.cueCount,
+            warningCount,
+          },
+        ),
+      })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+
+      logger.error('Subtitle import failed:', error)
+      showNotification({
+        type: 'error',
+        message: t('media.library.subtitleImportFailed', {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      })
+    }
+  }, [showNotification, t])
+
   const handleImportUrl = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault()
@@ -674,6 +717,11 @@ export const MediaLibrary = memo(function MediaLibrary({ onMediaSelect }: MediaL
                   <DropdownMenuItem onSelect={handleLinkImport}>
                     <Link className="w-4 h-4 mr-2" />
                     {t('media.library.importLinkOriginal')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={handleSubtitleImport}>
+                    <FileText className="w-4 h-4 mr-2" />
+                    {t('media.library.importSubtitles')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

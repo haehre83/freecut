@@ -825,6 +825,72 @@ export function findCaptionTargetClipsForMedia(
   return selected.sort((a, b) => a.from - b.from)
 }
 
+interface BuildStandaloneSubtitleSegmentOptions {
+  trackId: string
+  cues: readonly SubtitleCue[]
+  timelineFps: number
+  canvasWidth: number
+  canvasHeight: number
+  startFrame?: number
+  source: Extract<import('@/types/timeline').SubtitleSegmentSource, { type: 'subtitle-import' }>
+  styleTemplate?: CaptionTextItemTemplate
+  label?: string
+}
+
+export function buildStandaloneSubtitleSegment(
+  options: BuildStandaloneSubtitleSegmentOptions,
+): import('@/types/timeline').SubtitleSegmentItem | null {
+  const validCues = options.cues
+    .filter((cue) => cue.text.trim().length > 0 && cue.endSeconds > cue.startSeconds)
+    .map((cue) => ({ ...cue, text: cue.text.trim() }))
+    .sort((a, b) => a.startSeconds - b.startSeconds)
+  const lastCue = validCues.at(-1)
+  if (!lastCue) return null
+
+  const defaultStyle = {
+    fontSize: Math.max(36, Math.round(options.canvasHeight * 0.045)),
+    fontFamily: 'Inter',
+    fontWeight: 'semibold' as const,
+    fontStyle: 'normal' as const,
+    underline: false,
+    color: '#ffffff',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    textAlign: 'center' as const,
+    verticalAlign: 'middle' as const,
+    lineHeight: 1.15,
+    letterSpacing: 0,
+    textShadow: {
+      offsetX: 0,
+      offsetY: 3,
+      blur: 10,
+      color: 'rgba(0, 0, 0, 0.75)',
+    },
+    transform: {
+      x: 0,
+      y: Math.round(options.canvasHeight * 0.32),
+      width: options.canvasWidth * 0.82,
+      height: options.canvasHeight * 0.16,
+      rotation: 0,
+      opacity: 1,
+    },
+  }
+  const label = options.label ?? options.source.fileName
+
+  return {
+    id: crypto.randomUUID(),
+    type: 'subtitle',
+    trackId: options.trackId,
+    from: Math.max(0, Math.round(options.startFrame ?? 0)),
+    durationInFrames: Math.max(1, Math.ceil(lastCue.endSeconds * options.timelineFps)),
+    label,
+    sourceLabel: label,
+    source: options.source,
+    cues: validCues,
+    ...defaultStyle,
+    ...options.styleTemplate,
+  }
+}
+
 interface BuildSubtitleSegmentForClipOptions {
   trackId: string
   cues: readonly SubtitleCue[]
