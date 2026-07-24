@@ -1,4 +1,4 @@
-export const SUBTITLE_FILE_PICKER_TYPES = [
+const SUBTITLE_FILE_PICKER_TYPES = [
   {
     description: 'Subtitle files',
     accept: {

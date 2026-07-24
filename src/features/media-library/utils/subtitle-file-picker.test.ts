@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { showSubtitleFilePicker, SUBTITLE_FILE_PICKER_TYPES } from './subtitle-file-picker'
+import { showSubtitleFilePicker } from './subtitle-file-picker'
 
 describe('showSubtitleFilePicker', () => {
   afterEach(() => {
@@ -16,17 +16,16 @@ describe('showSubtitleFilePicker', () => {
     await expect(showSubtitleFilePicker()).resolves.toBe(file)
     expect(picker).toHaveBeenCalledWith({
       multiple: false,
-      types: SUBTITLE_FILE_PICKER_TYPES,
-    })
-    expect(SUBTITLE_FILE_PICKER_TYPES).toEqual([
-      {
-        description: 'Subtitle files',
-        accept: {
-          'application/x-subrip': ['.srt'],
-          'text/vtt': ['.vtt'],
+      types: [
+        {
+          description: 'Subtitle files',
+          accept: {
+            'application/x-subrip': ['.srt'],
+            'text/vtt': ['.vtt'],
+          },
         },
-      },
-    ])
+      ],
+    })
     expect(getFile).toHaveBeenCalledOnce()
   })
 
