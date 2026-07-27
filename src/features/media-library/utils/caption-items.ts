@@ -6,8 +6,7 @@ import {
   timelineToSourceFrames,
 } from '../deps/timeline-caption-utils-contract'
 import type { MediaTranscriptSegment } from '@/types/storage'
-import type { MediaCaption } from '@/infrastructure/analysis/media-tagger'
-import type { SubtitleCue, SubtitleFormat } from '@/shared/utils/subtitles'
+import type { SubtitleCue } from '@/shared/utils/subtitles'
 import type {
   AudioItem,
   GeneratedCaptionSource,
@@ -21,57 +20,6 @@ import {
   CAPTION_STYLE_PRESETS,
   resolveCaptionStylePatch,
 } from '@/shared/typography/caption-style-presets'
-
-/**
- * Fallback segment duration when AI captions can't infer an `end` time from
- * the next caption (i.e. for the last caption, or when the sample interval is
- * unknown). Seconds.
- */
-const AI_CAPTION_FALLBACK_DURATION_SEC = 3
-
-interface BuildCaptionTextItemsOptions {
-  mediaId: string
-  trackId: string
-  segments: readonly MediaTranscriptSegment[]
-  clip: AudioItem | VideoItem
-  timelineFps: number
-  canvasWidth: number
-  canvasHeight: number
-  styleTemplate?: CaptionTextItemTemplate
-  /**
-   * Discriminator for the `captionSource.type` stamped on the generated
-   * text items. Defaults to `'transcript'` (whisper flow); AI captioning
-   * flows pass `'ai-captions'` so later replace/remove operations can tell
-   * the two kinds apart on the same clip.
-   */
-  sourceType?: GeneratedCaptionSource['type']
-}
-
-interface BuildSubtitleTextItemsOptions {
-  trackId: string
-  cues: readonly SubtitleCue[]
-  timelineFps: number
-  canvasWidth: number
-  canvasHeight: number
-  fileName: string
-  format: SubtitleFormat
-  startFrame?: number
-  styleTemplate?: CaptionTextItemTemplate
-  sourceType?: Extract<GeneratedCaptionSource['type'], 'subtitle-import' | 'embedded-subtitles'>
-}
-
-interface BuildSubtitleTextItemsForClipOptions {
-  trackId: string
-  cues: readonly SubtitleCue[]
-  clip: AudioItem | VideoItem
-  timelineFps: number
-  canvasWidth: number
-  canvasHeight: number
-  fileName: string
-  format: SubtitleFormat
-  styleTemplate?: CaptionTextItemTemplate
-  sourceType?: Extract<GeneratedCaptionSource['type'], 'subtitle-import' | 'embedded-subtitles'>
-}
 
 export type CaptionTextItemTemplate = Pick<
   TextItem,
@@ -93,9 +41,9 @@ export type CaptionTextItemTemplate = Pick<
   | 'transform'
 >
 
-export const VIRTUAL_TRANSCRIPT_CAPTION_TRACK_ID = '__virtual-transcript-captions__'
+const VIRTUAL_TRANSCRIPT_CAPTION_TRACK_ID = '__virtual-transcript-captions__'
 
-export function normalizeCaptionSegments(
+function normalizeCaptionSegments(
   segments: readonly MediaTranscriptSegment[],
 ): MediaTranscriptSegment[] {
   return segments
@@ -105,24 +53,6 @@ export function normalizeCaptionSegments(
       end: Math.max(segment.start, segment.end),
     }))
     .filter((segment) => segment.text.length > 0 && segment.end > segment.start)
-}
-
-export function getCaptionFrameRange(
-  segments: readonly MediaTranscriptSegment[],
-  fps: number,
-): { startFrame: number; endFrame: number } | null {
-  const normalized = normalizeCaptionSegments(segments)
-  const first = normalized[0]
-  const last = normalized.at(-1)
-
-  if (!first || !last) {
-    return null
-  }
-
-  return {
-    startFrame: Math.round(first.start * fps),
-    endFrame: Math.max(Math.round(last.end * fps), Math.round(first.start * fps) + 1),
-  }
 }
 
 function toSourceStartFrame(seconds: number, sourceFps: number): number {
@@ -253,7 +183,7 @@ export function findCompatibleCaptionTrackForRanges(
   return findCompatibleGeneratedTrackForRanges(tracks, items, ranges, 'video')
 }
 
-export function findCompatibleGeneratedTrackForRanges(
+function findCompatibleGeneratedTrackForRanges(
   tracks: readonly TimelineTrack[],
   items: readonly TimelineItem[],
   ranges: ReadonlyArray<{ startFrame: number; endFrame: number }>,
@@ -285,7 +215,7 @@ export function findCompatibleGeneratedTrackForRanges(
   return null
 }
 
-export function isGeneratedContentTrackCandidate(
+function isGeneratedContentTrackCandidate(
   track: TimelineTrack,
   items: readonly TimelineItem[],
   requiredKind: TrackKind,
@@ -362,51 +292,6 @@ export function buildCaptionTrackAbove(
   }
 }
 
-function buildCaptionSource(
-  mediaId: string,
-  clipId: string,
-  type: GeneratedCaptionSource['type'] = 'transcript',
-  metadata?: Omit<GeneratedCaptionSource, 'type' | 'clipId' | 'mediaId'>,
-): GeneratedCaptionSource {
-  return {
-    type,
-    mediaId,
-    clipId,
-    ...metadata,
-  }
-}
-
-/**
- * Convert AI captions (point-in-time frame descriptions) into segments with
- * start/end pairs consumable by {@link buildCaptionTextItems}.
- *
- * AI captions have no intrinsic duration — the end time is derived from the
- * next caption's `timeSec`, with a fallback to the provider's sample interval
- * (or {@link AI_CAPTION_FALLBACK_DURATION_SEC}) for the final caption.
- */
-export function aiCaptionsToSegments(
-  captions: readonly MediaCaption[],
-  sampleIntervalSec?: number,
-): MediaTranscriptSegment[] {
-  if (captions.length === 0) return []
-  const sorted = [...captions].sort((a, b) => a.timeSec - b.timeSec)
-  const fallbackEndDelta =
-    sampleIntervalSec && sampleIntervalSec > 0
-      ? sampleIntervalSec
-      : AI_CAPTION_FALLBACK_DURATION_SEC
-
-  return sorted.map((caption, index) => {
-    const next = sorted[index + 1]
-    const start = Math.max(0, caption.timeSec)
-    const end = next !== undefined ? Math.max(start + 0.01, next.timeSec) : start + fallbackEndDelta
-    return {
-      text: caption.text,
-      start,
-      end,
-    }
-  })
-}
-
 function isGeneratedCaptionTextItem(
   item: TimelineItem,
 ): item is TextItem & { captionSource: GeneratedCaptionSource } {
@@ -443,7 +328,7 @@ function isGeneratedCaptionSegmentItem(
   return source.clipId.length > 0 && source.mediaId.length > 0
 }
 
-export function findGeneratedCaptionItemsForClip(
+function findGeneratedCaptionItemsForClip(
   items: readonly TimelineItem[],
   clipId: string,
   sourceType?: GeneratedCaptionSource['type'],
@@ -544,251 +429,6 @@ export function getCaptionTextItemTemplate(
     stroke: item.stroke ? { ...item.stroke } : undefined,
     transform: item.transform ? { ...item.transform } : undefined,
   }
-}
-
-export function buildCaptionTextItems({
-  mediaId,
-  trackId,
-  segments,
-  clip,
-  timelineFps,
-  canvasWidth,
-  canvasHeight,
-  styleTemplate,
-  sourceType = 'transcript',
-}: BuildCaptionTextItemsOptions): TextItem[] {
-  const normalizedSegments = normalizeCaptionSegments(segments)
-  const { sourceStart, sourceEnd, sourceFps, speed } = getClipSourceBounds(clip, timelineFps)
-
-  return normalizedSegments.flatMap((segment) => {
-    const segmentSourceStart = toSourceStartFrame(segment.start, sourceFps)
-    const segmentSourceEnd = toSourceEndFrame(segment.end, sourceFps)
-    const overlapStart = Math.max(sourceStart, segmentSourceStart)
-    const overlapEnd = Math.min(sourceEnd, segmentSourceEnd)
-
-    if (overlapEnd <= overlapStart) {
-      return []
-    }
-
-    const startOffset = sourceFramesToTimelineFramesFloor(
-      overlapStart - sourceStart,
-      speed,
-      sourceFps,
-      timelineFps,
-    )
-    const endOffset = sourceFramesToTimelineFramesCeil(
-      overlapEnd - sourceStart,
-      speed,
-      sourceFps,
-      timelineFps,
-    )
-    const from = clip.from + Math.min(startOffset, clip.durationInFrames - 1)
-    const endFrame =
-      clip.from + Math.min(clip.durationInFrames, Math.max(startOffset + 1, endOffset))
-    const durationInFrames = Math.max(1, endFrame - from)
-    const defaultCaptionItem: TextItem = {
-      id: crypto.randomUUID(),
-      type: 'text',
-      textRole: 'caption',
-      trackId,
-      from,
-      durationInFrames,
-      mediaId,
-      captionSource: buildCaptionSource(mediaId, clip.id, sourceType),
-      label: segment.text.slice(0, 48),
-      text: segment.text,
-      fontSize: Math.max(36, Math.round(canvasHeight * 0.045)),
-      fontFamily: 'Inter',
-      fontWeight: 'semibold',
-      fontStyle: 'normal',
-      underline: false,
-      color: '#ffffff',
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      textAlign: 'center',
-      verticalAlign: 'middle',
-      lineHeight: 1.15,
-      letterSpacing: 0,
-      textShadow: {
-        offsetX: 0,
-        offsetY: 3,
-        blur: 10,
-        color: 'rgba(0, 0, 0, 0.75)',
-      },
-      transform: {
-        x: 0,
-        y: Math.round(canvasHeight * 0.32),
-        width: canvasWidth * 0.82,
-        height: canvasHeight * 0.16,
-        rotation: 0,
-        opacity: 1,
-      },
-    }
-
-    return [
-      {
-        ...defaultCaptionItem,
-        ...styleTemplate,
-      },
-    ]
-  })
-}
-
-export function buildSubtitleTextItems({
-  trackId,
-  cues,
-  timelineFps,
-  canvasWidth,
-  canvasHeight,
-  fileName,
-  format,
-  startFrame = 0,
-  styleTemplate,
-  sourceType = 'subtitle-import',
-}: BuildSubtitleTextItemsOptions): TextItem[] {
-  return cues.flatMap((cue) => {
-    const from = startFrame + Math.max(0, Math.round(cue.startSeconds * timelineFps))
-    const endFrame = Math.max(from + 1, startFrame + Math.round(cue.endSeconds * timelineFps))
-    const durationInFrames = Math.max(1, endFrame - from)
-    const defaultCaptionItem: TextItem = {
-      id: crypto.randomUUID(),
-      type: 'text',
-      textRole: 'caption',
-      trackId,
-      from,
-      durationInFrames,
-      mediaId: '',
-      captionSource: buildCaptionSource('', '', sourceType, {
-        fileName,
-        format,
-        importedAt: Date.now(),
-      }),
-      label: cue.text.slice(0, 48),
-      text: cue.text,
-      fontSize: Math.max(36, Math.round(canvasHeight * 0.045)),
-      fontFamily: 'Inter',
-      fontWeight: 'semibold',
-      fontStyle: 'normal',
-      underline: false,
-      color: '#ffffff',
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      textAlign: 'center',
-      verticalAlign: 'middle',
-      lineHeight: 1.15,
-      letterSpacing: 0,
-      textShadow: {
-        offsetX: 0,
-        offsetY: 3,
-        blur: 10,
-        color: 'rgba(0, 0, 0, 0.75)',
-      },
-      transform: {
-        x: 0,
-        y: Math.round(canvasHeight * 0.32),
-        width: canvasWidth * 0.82,
-        height: canvasHeight * 0.16,
-        rotation: 0,
-        opacity: 1,
-      },
-    }
-
-    return [
-      {
-        ...defaultCaptionItem,
-        ...styleTemplate,
-      },
-    ]
-  })
-}
-
-/**
- * Same as {@link buildSubtitleTextItems} but anchors each cue to a specific
- * clip on the timeline. Cues whose source-time range falls entirely outside
- * the clip's `[sourceStart, sourceEnd]` window are dropped; cues that
- * straddle a boundary are clipped to fit. Honors `clip.speed` so a cue at
- * source second 30 of a 2x clip lands 15 timeline-seconds after `clip.from`.
- */
-export function buildSubtitleTextItemsForClip({
-  trackId,
-  cues,
-  clip,
-  timelineFps,
-  canvasWidth,
-  canvasHeight,
-  fileName,
-  format,
-  styleTemplate,
-  sourceType = 'embedded-subtitles',
-}: BuildSubtitleTextItemsForClipOptions): TextItem[] {
-  const { sourceStart, sourceEnd, sourceFps, speed } = getClipSourceBounds(clip, timelineFps)
-  const sourceStartSeconds = sourceStart / sourceFps
-  const sourceEndSeconds = sourceEnd / sourceFps
-  const clipEndFrame = clip.from + clip.durationInFrames
-
-  return cues.flatMap((cue) => {
-    const overlapStartSec = Math.max(cue.startSeconds, sourceStartSeconds)
-    const overlapEndSec = Math.min(cue.endSeconds, sourceEndSeconds)
-    if (overlapEndSec <= overlapStartSec) return []
-
-    const fromOffsetFrames = Math.floor(
-      ((overlapStartSec - sourceStartSeconds) * timelineFps) / speed,
-    )
-    const endOffsetFrames = Math.ceil(((overlapEndSec - sourceStartSeconds) * timelineFps) / speed)
-    const from = clip.from + Math.max(0, Math.min(fromOffsetFrames, clip.durationInFrames - 1))
-    const endFrame = Math.min(
-      clipEndFrame,
-      clip.from + Math.max(fromOffsetFrames + 1, endOffsetFrames),
-    )
-    const durationInFrames = Math.max(1, endFrame - from)
-
-    const defaultCaptionItem: TextItem = {
-      id: crypto.randomUUID(),
-      type: 'text',
-      textRole: 'caption',
-      trackId,
-      from,
-      durationInFrames,
-      mediaId: clip.mediaId ?? '',
-      captionSource: buildCaptionSource(clip.mediaId ?? '', clip.id, sourceType, {
-        fileName,
-        format,
-        importedAt: Date.now(),
-      }),
-      label: cue.text.slice(0, 48),
-      text: cue.text,
-      fontSize: Math.max(36, Math.round(canvasHeight * 0.045)),
-      fontFamily: 'Inter',
-      fontWeight: 'semibold',
-      fontStyle: 'normal',
-      underline: false,
-      color: '#ffffff',
-      backgroundColor: 'rgba(0, 0, 0, 0.55)',
-      textAlign: 'center',
-      verticalAlign: 'middle',
-      lineHeight: 1.15,
-      letterSpacing: 0,
-      textShadow: {
-        offsetX: 0,
-        offsetY: 3,
-        blur: 10,
-        color: 'rgba(0, 0, 0, 0.75)',
-      },
-      transform: {
-        x: 0,
-        y: Math.round(canvasHeight * 0.32),
-        width: canvasWidth * 0.82,
-        height: canvasHeight * 0.16,
-        rotation: 0,
-        opacity: 1,
-      },
-    }
-
-    return [
-      {
-        ...defaultCaptionItem,
-        ...styleTemplate,
-      },
-    ]
-  })
 }
 
 /**
@@ -1042,8 +682,7 @@ export function appendVirtualTranscriptCaptionTrack(
     unfilteredBaseTracks.flatMap((track) =>
       (track.items ?? [])
         .filter(
-          (item) =>
-            (item.type === 'video' || item.type === 'audio') && item.isReversed === true,
+          (item) => (item.type === 'video' || item.type === 'audio') && item.isReversed === true,
         )
         .map((item) => item.id),
     ),
